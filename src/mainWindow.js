@@ -266,6 +266,10 @@ export class MainWindow extends Gtk.ApplicationWindow {
                 accels: ['F10'],
                 onActivate: () => this._showMainMenu()
             },
+            'toggle-fullscreen': {
+                accels: ['F11'],
+                onActivate: () => this._onToggleFullscreen()
+            },
             'export-as-image': {
                 onActivate: () => this._onExportActivated()
             },
@@ -686,6 +690,14 @@ export class MainWindow extends Gtk.ApplicationWindow {
     _showMainMenu() {
         this._mainMenuButton.activate();
     }
+
+    _onToggleFullscreen() {
+        if (this.fullscreened) {
+            this.unfullscreen();
+        } else {
+            this.fullscreen();
+        }
+    }
 }
 
 GObject.registerClass({
@@ -699,3 +711,4 @@ GObject.registerClass({
                         'overlay',
                         'mapOverlay']
 }, MainWindow);
+

@@ -58,6 +58,12 @@
                 <property name="accelerator">F10</property>
               </object>
             </child>
+            <child>
+              <object class="GtkShortcutsShortcut">
+                <property name="title" translatable="yes" context="shortcut window">Toggle Fullscreen</property>
+                <property name="accelerator">F11</property>
+              </object>
+            </child>
           </object>
         </child>
         <child>
