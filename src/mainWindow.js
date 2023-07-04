@@ -711,4 +711,3 @@ GObject.registerClass({
                         'overlay',
                         'mapOverlay']
 }, MainWindow);
-
