@@ -20,15 +20,15 @@
  *         Zeeshan Ali (Khattak) <zeeshanak@gnome.org>
  */
 
-import gettext from 'gettext';
+import gettext from "gettext";
 
-import GLib from 'gi://GLib';
-import GObject from 'gi://GObject';
-import Gdk from 'gi://Gdk';
-import Gio from 'gi://Gio';
-import Gtk from 'gi://Gtk';
-import Adw from 'gi://Adw';
-import Shumate from 'gi://Shumate';
+import GLib from "gi://GLib";
+import GObject from "gi://GObject";
+import Gdk from "gi://Gdk";
+import Gio from "gi://Gio";
+import Gtk from "gi://Gtk";
+import Adw from "gi://Adw";
+import Shumate from "gi://Shumate";
 
 import {Application} from './application.js';
 import {ExportViewDialog} from './exportViewDialog.js';
@@ -43,6 +43,8 @@ import {ShapeLayer} from './shapeLayer.js';
 import {Sidebar} from './sidebar.js';
 import * as Utils from './utils.js';
 import {ZoomAndRotateControls} from './zoomAndRotateControls.js';
+import {PreferencesDownloads} from "./preferencesDownloads.js";
+import { PreferencesDialog } from "./preferences.js";
 
 const _ = gettext.gettext;
 
@@ -50,7 +52,6 @@ const _CONFIGURE_ID_TIMEOUT = 100; // msecs
 const _PLACE_ENTRY_MARGIN = 36;
 
 export class MainWindow extends Adw.ApplicationWindow {
-
     get mapView() {
         return this._mapView;
     }
@@ -69,11 +70,13 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._configureId = 0;
 
         this._mapView = new MapView({
-            mapType: this.application.local_tile_path ?
-                MapView.MapType.LOCAL : undefined,
+            mapType: this.application.local_tile_path
+                ? MapView.MapType.LOCAL
+                : undefined,
             mainWindow: this,
             hexpand: true,
-            vexpand: true });
+            vexpand: true,
+        });
 
         /* couldn't get the CSS styling to apply to the licemse widget
          * when defining it in the .ui defintion
@@ -94,8 +97,8 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         this._sidebar = this._createSidebar();
 
-        if (pkg.name.endsWith('.Devel'))
-            this.get_style_context().add_class('devel');
+        if (pkg.name.endsWith(".Devel"))
+            this.get_style_context().add_class("devel");
 
         this._initActions();
         this._initHeaderbar();
@@ -105,7 +108,7 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._initPlaceBar();
 
         this._splitView.sidebar = this._sidebar;
-        this._splitView.connect('notify::show-sidebar', () => {
+        this._splitView.connect("notify::show-sidebar", () => {
             this._setRevealSidebar(this._splitView.show_sidebar);
         });
 
@@ -117,8 +120,17 @@ export class MainWindow extends Adw.ApplicationWindow {
          */
         this.title = _("Maps");
 
-        this._breakpoint.connect('apply', () => this._onBreakpointApplied());
-        this._breakpoint.connect('unapply', () => this._onBreakpointUnapplied());
+        this._breakpoint.connect("apply", () => this._onBreakpointApplied());
+        this._breakpoint.connect("unapply", () =>
+            this._onBreakpointUnapplied()
+        );
+
+        /* Wait for the map view to be loaded, then check for updates
+           to offline maps */
+        const mapLoadedId = this.mapView.connect('map-loaded', () => {
+            Application.downloads.processQueue();
+            this.mapView.disconnect(mapLoadedId);
+        });
     }
 
     showToast(message) {
@@ -130,10 +142,12 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _createSearchBar() {
-        let searchBar = new SearchBar({ mapView: this._mapView,
-                                        margin_start: _PLACE_ENTRY_MARGIN,
-                                        margin_end: _PLACE_ENTRY_MARGIN });
-        searchBar.connect('notify::place', () => {
+        let searchBar = new SearchBar({
+            mapView: this._mapView,
+            margin_start: _PLACE_ENTRY_MARGIN,
+            margin_end: _PLACE_ENTRY_MARGIN,
+        });
+        searchBar.connect("notify::place", () => {
             if (searchBar.place) {
                 this._mapView.showPlace(searchBar.place, true);
             }
@@ -167,19 +181,25 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _initPlaceBar() {
-        this._placeBar = new PlaceBar({ mapView: this._mapView, mainWindow: this });
+        this._placeBar = new PlaceBar({
+            mapView: this._mapView,
+            mainWindow: this,
+        });
         this._placeBarContainer.append(this._placeBar);
 
-        this.application.bind_property('selected-place',
-                                       this._placeBar, 'place',
-                                       GObject.BindingFlags.DEFAULT);
+        this.application.bind_property(
+            "selected-place",
+            this._placeBar,
+            "place",
+            GObject.BindingFlags.DEFAULT
+        );
     }
 
     _initDND() {
         this._dropTarget = Gtk.DropTarget.new(Gio.File, Gdk.DragAction.COPY);
         this.add_controller(this._dropTarget);
 
-        this._dropTarget.connect('drop', (target, value, x, y, data) => {
+        this._dropTarget.connect("drop", (target, value, x, y, data) => {
             let list = new Gio.ListStore(Gio.File.Gtype);
 
             list.insert(0, value);
@@ -218,33 +238,42 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     _initActions() {
         let actions = {
-            'about': {
-                onActivate: () => this._onAboutActivate()
+            about: {
+                onActivate: () => this._onAboutActivate(),
             },
-            'map-type-menu': {
-                state: ['b', false],
-                onActivate: () => this._onMapTypeMenuActivate()
+            "map-type-menu": {
+                state: ["b", false],
+                onActivate: () => this._onMapTypeMenuActivate(),
             },
-            'goto-user-location': {
-                accels: ['<Primary>L'],
-                onActivate: () => this._onGotoUserLocationActivate()
+            "goto-user-location": {
+                accels: ["<Primary>L"],
+                onActivate: () => this._onGotoUserLocationActivate(),
             },
-            'goto-antipode-location': {
-                accels: ['<Primary>I'],
-                onActivate: () => this._mapView.gotoAntipode()
+            "goto-antipode-location": {
+                accels: ["<Primary>I"],
+                onActivate: () => this._mapView.gotoAntipode(),
             },
-            'toggle-sidebar': {
-                accels: ['<Primary>D'],
-                state: ['b', false],
-                onChangeState: (a, v) => this._onToggleSidebarChangeState(a, v)
+            "toggle-sidebar": {
+                accels: ["<Primary>D"],
+                state: ["b", false],
+                onChangeState: (a, v) => this._onToggleSidebarChangeState(a, v),
             },
-            'zoom-in': {
-                accels: ['<Primary>plus', 'KP_Add', '<Primary>KP_Add', '<Primary>equal'],
-                onActivate: () => this._mapView.zoomIn()
+            "zoom-in": {
+                accels: [
+                    "<Primary>plus",
+                    "KP_Add",
+                    "<Primary>KP_Add",
+                    "<Primary>equal",
+                ],
+                onActivate: () => this._mapView.zoomIn(),
             },
-            'zoom-out': {
-                accels: ['<Primary>minus', 'KP_Subtract', '<Primary>KP_Subtract'],
-                onActivate:  () => this._mapView.zoomOut()
+            "zoom-out": {
+                accels: [
+                    "<Primary>minus",
+                    "KP_Subtract",
+                    "<Primary>KP_Subtract",
+                ],
+                onActivate: () => this._mapView.zoomOut(),
             },
             'rotate-clockwise': {
                 accels: ['<Alt>Right'],
@@ -258,37 +287,41 @@ export class MainWindow extends Adw.ApplicationWindow {
                 accels: ['<Alt>Up'],
                 onActivate: () => { this._mapView.map.viewport.rotation = 0.0; }
             },
-            'show-scale': {
-                accels: ['<Primary>S'],
-                paramType: 'b',
-                setting: 'show-scale'
+            "show-scale": {
+                accels: ["<Primary>S"],
+                paramType: "b",
+                setting: "show-scale",
             },
-            'find': {
-                accels: ['<Primary>F'],
-                onActivate: () => this._onFindActivate()
+            find: {
+                accels: ["<Primary>F"],
+                onActivate: () => this._onFindActivate(),
             },
-            'browse': {
-                accels: ['<Shift><Primary>F'],
-                onActivate: () => this._onBrowseActivate()
+            browse: {
+                accels: ["<Shift><Primary>F"],
+                onActivate: () => this._onBrowseActivate(),
             },
-            'show-search-results': {
-                accels: ['<Primary>R'],
-                onActivate: () => this._onShowSearchResultsActivate()
+            "show-search-results": {
+                accels: ["<Primary>R"],
+                onActivate: () => this._onShowSearchResultsActivate(),
             },
-            'print-route': {
-                accels: ['<Primary>P'],
-                onActivate: () => this._printRouteActivate()
+            "print-route": {
+                accels: ["<Primary>P"],
+                onActivate: () => this._printRouteActivate(),
             },
-            'open-shape-layer': {
-                accels: ['<Primary>O'],
-                onActivate: () => this._onOpenShapeLayer()
+            "open-shape-layer": {
+                accels: ["<Primary>O"],
+                onActivate: () => this._onOpenShapeLayer(),
             },
-            'show-main-menu': {
-                accels: ['F10'],
-                onActivate: () => this._showMainMenu()
+            "show-main-menu": {
+                accels: ["F10"],
+                onActivate: () => this._showMainMenu(),
             },
-            'export-as-image': {
-                onActivate: () => this._onExportActivated()
+            "export-as-image": {
+                onActivate: () => this._onExportActivated(),
+            },
+            "show-preferences": {
+                accels: ["<Primary>comma"],
+                onActivate: () => this._showPreferences(),
             },
             'set-measurement-system': {
                 setting: 'measurement-system'
@@ -307,12 +340,18 @@ export class MainWindow extends Adw.ApplicationWindow {
 
         let viewport = this._mapView.map.viewport;
 
-        viewport.connect('notify::zoom-level',
-                         this._updateZoomButtonsSensitivity.bind(this));
-        viewport.connect('notify::max-zoom-level',
-                         this._updateZoomButtonsSensitivity.bind(this));
-        viewport.connect('notify::min-zoom-level',
-                         this._updateZoomButtonsSensitivity.bind(this));
+        viewport.connect(
+            "notify::zoom-level",
+            this._updateZoomButtonsSensitivity.bind(this)
+        );
+        viewport.connect(
+            "notify::max-zoom-level",
+            this._updateZoomButtonsSensitivity.bind(this)
+        );
+        viewport.connect(
+            "notify::min-zoom-level",
+            this._updateZoomButtonsSensitivity.bind(this)
+        );
 
         this._updateZoomButtonsSensitivity();
     }
@@ -346,15 +385,11 @@ export class MainWindow extends Adw.ApplicationWindow {
         let zoomInAction = this.lookup_action("zoom-in");
         let zoomOutAction = this.lookup_action("zoom-out");
 
-        if (zoomLevel >= maxZoomLevel)
-            zoomInAction.set_enabled(false);
-        else
-            zoomInAction.set_enabled(true);
+        if (zoomLevel >= maxZoomLevel) zoomInAction.set_enabled(false);
+        else zoomInAction.set_enabled(true);
 
-        if (zoomLevel <= minZoomLevel)
-            zoomOutAction.set_enabled(false);
-        else
-            zoomOutAction.set_enabled(true);
+        if (zoomLevel <= minZoomLevel) zoomOutAction.set_enabled(false);
+        else zoomOutAction.set_enabled(true);
     }
 
     _updateLocationSensitivity() {
@@ -373,11 +408,13 @@ export class MainWindow extends Adw.ApplicationWindow {
         this._searchBar = this._createSearchBar();
         this._headerBar.title_widget = this._searchBar;
 
-        Application.geoclue.connect('notify::state',
-                                    this._updateLocationSensitivity.bind(this));
+        Application.geoclue.connect(
+            "notify::state",
+            this._updateLocationSensitivity.bind(this)
+        );
 
         // action bar, for when the window is too narrow for the full headerbar
-        this._actionBarLeft =  new HeaderBarLeft({ mapView: this._mapView });
+        this._actionBarLeft = new HeaderBarLeft({ mapView: this._mapView });
         this._actionBar.pack_start(this._actionBarLeft);
 
         this._actionBarRight = new HeaderBarRight({ mapView: this._mapView });
@@ -401,23 +438,23 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _saveWindowGeometry() {
-        if (this.maximized)
-            return;
+        if (this.maximized) return;
 
         // GLib.Variant.new() can handle arrays just fine
-        Application.settings.set('window-size',
-                                 [this.default_width, this.default_height]);
+        Application.settings.set("window-size", [
+            this.default_width,
+            this.default_height,
+        ]);
     }
 
     _restoreWindowGeometry() {
-        let size = Application.settings.get('window-size');
+        let size = Application.settings.get("window-size");
         if (size.length === 2) {
             let [width, height] = size;
             this.set_default_size(width, height);
         }
 
-        if (Application.settings.get('window-maximized'))
-            this.maximize();
+        if (Application.settings.get("window-maximized")) this.maximize();
     }
 
     _onSizeChanged() {
@@ -426,15 +463,19 @@ export class MainWindow extends Adw.ApplicationWindow {
             this._configureId = 0;
         }
 
-        this._configureId = GLib.timeout_add(null, _CONFIGURE_ID_TIMEOUT, () => {
-            this._saveWindowGeometry();
-            this._configureId = 0;
-            return false;
-        });
+        this._configureId = GLib.timeout_add(
+            null,
+            _CONFIGURE_ID_TIMEOUT,
+            () => {
+                this._saveWindowGeometry();
+                this._configureId = 0;
+                return false;
+            }
+        );
     }
 
     _onMaximizedChanged() {
-        Application.settings.set('window-maximized', this.maximized);
+        Application.settings.set("window-maximized", this.maximized);
     }
 
     _quit() {
@@ -475,47 +516,54 @@ export class MainWindow extends Adw.ApplicationWindow {
         }
 
         Application.geoclue.start(() => {
-            switch(Application.geoclue.state) {
-            case Geoclue.State.FAILED:
-                this.showToast(_("Failed to connect to location service"));
-                break;
+            switch (Application.geoclue.state) {
+                case Geoclue.State.FAILED:
+                    this.showToast(_("Failed to connect to location service"));
+                    break;
 
-            case Geoclue.State.DENIED:
-                let locationServiceToast =
-                    new Adw.Toast({ title: _("Turn on location services"),
-                                    button_label: _("Location Settings") });
+                case Geoclue.State.DENIED:
+                    let locationServiceToast = new Adw.Toast({
+                        title: _("Turn on location services"),
+                        button_label: _("Location Settings"),
+                    });
 
-                locationServiceToast.connect('button-clicked', () => {
-                    let privacyInfo =
-                        Gio.DesktopAppInfo.new('gnome-location-panel.desktop');
+                    locationServiceToast.connect("button-clicked", () => {
+                        let privacyInfo = Gio.DesktopAppInfo.new(
+                            "gnome-location-panel.desktop"
+                        );
 
-                    try {
-                        let display = Gdk.Display.get_default();
+                        try {
+                            let display = Gdk.Display.get_default();
 
-                        privacyInfo.launch([], display.get_app_launch_context());
-                    } catch(e) {
-                        Utils.debug('launching privacy panel failed: ' + e);
-                    }
-                });
+                            privacyInfo.launch(
+                                [],
+                                display.get_app_launch_context()
+                            );
+                        } catch (e) {
+                            Utils.debug("launching privacy panel failed: " + e);
+                        }
+                    });
 
-                this.addToast(locationServiceToast);
+                    this.addToast(locationServiceToast);
 
-                break;
+                    break;
 
-            default:
-                this._mapView.gotoUserLocation(true);
-                break;
+                default:
+                    this._mapView.gotoUserLocation(true);
+                    break;
             }
         });
     }
 
     _onExportActivated() {
-        let {x, y, width, height} = this._mapView.get_allocation();
+        let { x, y, width, height } = this._mapView.get_allocation();
         let paintable = new Gtk.WidgetPaintable({ widget: this._mapView });
         let [latitude, longitude] =
-            this._mapView.map.viewport.widget_coords_to_location(this._mapView.map,
-                                                                 width / 2,
-                                                                 height / 2);
+            this._mapView.map.viewport.widget_coords_to_location(
+                this._mapView.map,
+                width / 2,
+                height / 2
+            );
 
         let dialog = new ExportViewDialog({
             parentWindow: this,
@@ -524,7 +572,7 @@ export class MainWindow extends Adw.ApplicationWindow {
             longitude: longitude,
             width: width,
             height: height,
-            mapView: this._mapView
+            mapView: this._mapView,
         });
 
         dialog.connect('response', () => dialog.close());
@@ -537,16 +585,13 @@ export class MainWindow extends Adw.ApplicationWindow {
         rotation += angle;
 
         // keep the rotation in [0..2 * PI)
-        if (rotation < 0)
-            rotation += 2 * Math.PI
-        else if (rotation >= 2 * Math.PI)
-            rotation -= 2 * Math.PI;
+        if (rotation < 0) rotation += 2 * Math.PI;
+        else if (rotation >= 2 * Math.PI) rotation -= 2 * Math.PI;
 
         /* if the resulting angle is close to 0, snap back to 0 to avoid
          * rounding errors adding when doing multiple rotations
          */
-        if (rotation < 0.01 || 2 * Math.PI - rotation < 0.01)
-            rotation = 0;
+        if (rotation < 0.01 || 2 * Math.PI - rotation < 0.01) rotation = 0;
 
         this._mapView.map.viewport.rotation = rotation;
     }
@@ -559,7 +604,7 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     _onMapTypeMenuActivate(action) {
         let state = action.get_state().get_boolean();
-        action.set_state(GLib.Variant.new('b', !state));
+        action.set_state(GLib.Variant.new("b", !state));
     }
 
     _onToggleSidebarChangeState(action, variant) {
@@ -575,7 +620,7 @@ export class MainWindow extends Adw.ApplicationWindow {
     }
 
     _setRevealSidebar(value) {
-        let action = this.lookup_action('toggle-sidebar');
+        let action = this.lookup_action("toggle-sidebar");
         action.change_state(GLib.Variant.new_boolean(value));
     }
 
@@ -628,13 +673,15 @@ export class MainWindow extends Adw.ApplicationWindow {
         let providerString;
         if (providerUrl) {
             providerString =
-                '<a href="' + providerUrl + '">' + provider + '</a>';
+                '<a href="' + providerUrl + '">' + provider + "</a>";
         } else {
             providerString = provider;
         }
 
-        let geocoderLink =
-            '<a href="%s">%s</a>'.format(geocoderUrl, geocoderName);
+        let geocoderLink = '<a href="%s">%s</a>'.format(
+            geocoderUrl,
+            geocoderName
+        );
 
         /* Translators: this is an attribution string giving credit to the
          * search provider where the first %s placeholder is replaced by either
@@ -649,7 +696,10 @@ export class MainWindow extends Adw.ApplicationWindow {
             _("Search Provider"),
             null,
             Gtk.License.CUSTOM,
-            _("Search provided by %s using %s").format(providerString, geocoderLink)
+            _("Search provided by %s using %s").format(
+                providerString,
+                geocoderLink
+            )
         );
 
         return attribution;
@@ -686,6 +736,11 @@ export class MainWindow extends Adw.ApplicationWindow {
 
     _showMainMenu() {
         this._mainMenuButton.activate();
+    }
+
+    _showPreferences() {
+        const win = new PreferencesDialog();
+        win.present(this);
     }
 }
 
