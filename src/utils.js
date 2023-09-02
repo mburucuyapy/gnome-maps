@@ -29,6 +29,7 @@ import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 import Adw from 'gi://Adw';
 import GWeather from 'gi://GWeather';
+import Soup from 'gi://Soup';
 
 import {Settings} from './settings.js';
 
@@ -460,3 +461,30 @@ export function splitAtFirst(string, separator) {
         return [first];
     }
 }
+
+/**
+ * Asynchronously send a Soup message and return the response body.
+ * @param {Soup.Session} session Session to send the message with
+ * @param {Soup.Message} msg Message to send
+ * @returns {Promise<Uint8Array>} Promise resolving to the response body
+ */
+export const sendSoupMessage = (session, msg) => new Promise((resolve, reject) => {
+    const msg = Soup.Message.new('GET', url);
+    session.send_and_read_async(
+        msg,
+        GLib.PRIORITY_DEFAULT,
+        null,
+        (source, res) => {
+            try {
+                const buffer = source.send_and_read_finish(res);
+
+                if (msg.get_status() !== Soup.Status.OK)
+                    reject(new Error(`HTTP error: ${msg.get_status()}`))
+
+                resolve(buffer);
+            } catch (e) {
+                reject(e);
+            }
+        }
+    );
+})

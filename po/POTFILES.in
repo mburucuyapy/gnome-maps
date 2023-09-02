@@ -26,6 +26,9 @@ data/ui/place-bar.ui
 data/ui/place-buttons.ui
 data/ui/place-view.ui
 data/ui/poi-category-goback-row.ui
+data/ui/preferences-download-new.ui
+data/ui/preferences-download-row.ui
+data/ui/preferences-downloads.ui
 data/ui/zoom-and-rotate-controls.ui
 lib/maps-file-data-source.c
 lib/maps-osm.c
@@ -49,6 +52,8 @@ src/placeListRow.js
 src/placeView.js
 src/place.js
 src/poiCategories.js
+src/preferencesDownloadNew.js
+src/preferencesDownloads.js
 src/printLayout.js
 src/printOperation.js
 src/routeEntry.js

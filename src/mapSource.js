@@ -26,6 +26,7 @@ import GnomeMaps from 'gi://GnomeMaps';
 import {Application} from './application.js';
 import * as Utils from './utils.js';
 import { generateMapStyle } from './mapStyle/mapStyle.js';
+import { OfflineDataSource } from "./offlineDataSource.js";
 
 export function createVectorSource() {
     const start = GLib.get_monotonic_time();
@@ -39,6 +40,14 @@ export function createVectorSource() {
     Utils.debug(`Map style generated in ${(end - start) / 1000} ms.`);
 
     const source = Shumate.VectorRenderer.new("vector-tiles", JSON.stringify(style));
+    const tileDownloader = Shumate.TileDownloader.new(
+        "https://tileserver.gnome.org/data/v3/{z}/{x}/{y}.pbf"
+    );
+    tileDownloader.max_zoom_level = 14;
+    source.set_data_source(
+        "vector-tiles",
+        new OfflineDataSource(Application.downloads, tileDownloader)
+    );
     source.set_license("© OpenMapTiles © OpenStreetMap contributors");
     source.set_license_uri("https://www.openstreetmap.org/copyright");
 
