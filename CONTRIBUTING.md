@@ -169,10 +169,12 @@ flatpak-builder --user --install --force-clean build-dir org.gnome.Maps.json
 
 Example commit message:
 ```
-feat: Add offline map caching support
+mapView: Add offline map caching support
 
 Implement local storage for map tiles to support offline usage.
+
 This change includes:
+
 - Cache management system
 - Tile download mechanism
 - Storage cleanup routine
