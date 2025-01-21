@@ -20,7 +20,7 @@ This project follows the GNOME Code of Conduct. By participating, you are expect
 
 ## Getting Started
 
-1. Fork the repository on GitHub
+1. Fork the repository on Gitlab
 2. Clone your fork locally
 3. Add the upstream repository as a remote
 4. Create a new branch for your changes
