@@ -99,6 +99,9 @@ corresponding .blp file and regenerate this file with blueprint-compiler.
                     <child>
                       <object class="GtkBox" id="estimationTooLarge">
                         <property name="spacing">6</property>
+                        <style>
+                          <class name="warning"/>
+                        </style>
                         <child>
                           <object class="GtkImage">
                             <property name="icon-name">warning-symbolic</property>

@@ -11,6 +11,7 @@ corresponding .blp file and regenerate this file with blueprint-compiler.
     <property name="description" translatable="yes">Download maps for offline use.
 
 Downloaded areas can be viewed when no internet connection is available. Not all features are available offline.</property>
+    <property name="height-request">500</property>
     <property name="banner">
       <object class="AdwBanner">
         <binding name="title">
