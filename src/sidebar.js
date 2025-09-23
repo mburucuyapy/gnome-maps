@@ -356,12 +356,6 @@ export class Sidebar extends Gtk.Grid {
             this._populateTransitItineraryOverview();
         });
 
-        /* use list separators for the transit itinerary overview list */
-        this._transitOverviewListBox.set_header_func((row, prev) => {
-            if (prev)
-                row.set_header(new Gtk.Separator());
-        });
-
         this._transitOverviewListBox.connect('row-activated',
                                              this._onItineraryOverviewRowActivated.bind(this));
         this._transitItineraryBackButton.connect('clicked',
@@ -440,17 +434,11 @@ export class Sidebar extends Gtk.Grid {
         let plan = Application.routingDelegator.transitRouter.plan;
 
         plan.itineraries.forEach((itinerary) => {
-            let row = new TransitItineraryRow({ visible: true,
-                                                itinerary: itinerary });
+            const row = new TransitItineraryRow({ itinerary: itinerary });
             this._transitOverviewListBox.insert(row, -1);
         });
         /* add the "load more" row */
-        this._transitOverviewListBox.insert(new TransitMoreRow({ visible: true }),
-                                            -1);
-
-        /* add an empty list row to get a final separator */
-        this._transitOverviewListBox.insert(new Gtk.ListBoxRow({ visible: true }),
-                                            -1);
+        this._transitOverviewListBox.insert(new TransitMoreRow(), -1);
     }
 
     _onItineraryActivated(itinerary) {
@@ -476,17 +464,20 @@ export class Sidebar extends Gtk.Grid {
     }
 
     _populateTransitItinerary(itinerary) {
+        const direct =
+            itinerary.legs.length === 1 && !itinerary.legs[0].isTransit;
+
         this._transitItineraryTimeLabel.label =
             itinerary.prettyPrintTimeInterval();
         this._transitItineraryDurationLabel.label =
             itinerary.prettyPrintDuration();
 
         this._clearTransitItinerary();
-        for (let i = 0; i < itinerary.legs.length; i++) {
-            let leg = itinerary.legs[i];
-            let row = new TransitLegRow({ leg: leg,
-                                          start: i === 0,
-                                          mapView: this._mapView });
+        for (const [i, leg] of itinerary.legs.entries()) {
+            const row = new TransitLegRow({ leg: leg,
+                                            start: i === 0,
+                                            direct: direct,
+                                            mapView: this._mapView });
             this._transitItineraryListBox.insert(row, -1);
         }
 
