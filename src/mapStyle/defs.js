@@ -176,9 +176,10 @@ export const DEFS = {
                 dark: "#deddda",
                 light: "#3d3846",
             },
+            minzoom: 8,
             maxzoom: 13,
             sizeStops: [
-                [9, 12],
+                [8, 12],
                 [12, 18],
             ],
         },
